@@ -1,12 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import {
-  TrackReference,
-  useEnsureParticipant,
-  useIsMuted,
-  useIsSpeaking,
-  useTrackRefContext,
-  VideoTrack,
-} from "solid-livekit-components";
+import { TrackReference,  useEnsureParticipant,  useIsMuted,  useIsSpeaking,  useTrackRefContext,  VideoTrack,} from "solid-livekit-components";
 
 import { Track } from "livekit-client";
 import { cva } from "styled-system/css";
@@ -87,7 +80,6 @@ export function ParticipantTile(props: TileProps) {
           tile({
             speaking: !isScreenShare() && isSpeaking(),
             video: isVideo() || isScreenShare(),
-            fullscreen: voice.layout() === "fullscreen",
             ...props,
           }) + (isScreenShare() ? " vc_tile group" : " vc_tile")
         }
@@ -181,6 +173,8 @@ export const tile = cva({
     borderRadius: "var(--borderRadius-lg)",
     width: "var(--vc-tile-width)",
     maxWidth: "calc(var(--vc-h) * 16 / 9)",
+    minWidth: 0,
+    flexShrink: 0,
     cursor: "pointer",
 
     color: "var(--md-sys-color-on-secondary-container)",
@@ -207,11 +201,6 @@ export const tile = cva({
     },
     video: {
       true: {},
-    },
-    fullscreen: {
-      true: {
-        minWidth: "20%",
-      },
     },
   },
   compoundVariants: [

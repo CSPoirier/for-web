@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/solid/macro";
 import { createResizeObserver } from "@solid-primitives/resize-observer";
-import { createEffect, createMemo, For, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onMount, Show, } from "solid-js";
 import { TrackLoop } from "solid-livekit-components";
 import { styled } from "styled-system/jsx";
 
@@ -13,6 +13,7 @@ import { scrollableStyles } from "@revolt/ui/directives";
 import { ParticipantTile, tile } from "./ParticipantTile";
 import { VoiceCallCardActions } from "./VoiceCallCardActions";
 import { VoiceCallCardStatus } from "./VoiceCallCardStatus";
+import { calculateVideoGridLayout } from "./videoGridLayout";
 
 /**
  * Call card (active)
@@ -97,8 +98,7 @@ function LayoutButtons() {
   );
 }
 
-const TILE_MIN_WIDTH = "250px",
-  TILE_MIN_FOCUS_HEIGHT = "100px";
+const TILE_MIN_FOCUS_HEIGHT = "100px";
 
 /**
  * Show a grid of participants
@@ -111,13 +111,26 @@ function Participants() {
   const testTrackCount = 0;
 
   let callRef: HTMLDivElement | undefined;
+  let gridRef: HTMLDivElement | undefined;
 
-  const tileWidth = () => {
-    const vidWidth = Math.round(
-      100 / (voice.vidTracks().length + testTrackCount),
+  const [containerSize, setContainerSize] = createSignal({
+    width: 0,
+    height: 0,
+    gap: 0,
+  });
+
+  const gridLayout = createMemo(() => {
+    const { width, height, gap } = containerSize();
+
+    return calculateVideoGridLayout(
+      width,
+      height,
+      voice.vidTracks().length + testTrackCount,
+      gap,
     );
-    return `max(${TILE_MIN_WIDTH}, ${vidWidth}% - var(--gap-md))`;
-  };
+  });
+
+  const tileWidth = () => `${gridLayout().tileWidth}px`;
 
   // Clear out any focus when the track that was focused is no longer available.
   createEffect(() => {
@@ -129,6 +142,16 @@ function Participants() {
       if (el === callRef) {
         el.style.setProperty("--vc-w", `${width}px`);
         el.style.setProperty("--vc-h", `${height}px`);
+
+        const gap = gridRef
+          ? parseFloat(getComputedStyle(gridRef).columnGap) || 0
+          : 0;
+
+        setContainerSize({
+          width,
+          height,
+          gap,
+        });
       }
     });
   });
@@ -162,6 +185,7 @@ function Participants() {
           </ShowBarButtonHolder>
         </Show>
         <Grid
+          ref={gridRef}
           focus={!!voice.focusId()}
           show={voice.showBar()}
           class={voice.focusId() ? scrollableStyles({ direction: "x" }) : ""}
@@ -173,14 +197,7 @@ function Participants() {
             {() => <ParticipantTile />}
           </TrackLoop>
           <For each={Array(testTrackCount)}>
-            {() => (
-              <div
-                class={
-                  tile({ fullscreen: voice.layout() === "fullscreen" }) +
-                  " vc_tile"
-                }
-              />
-            )}
+            {() => <div class={tile() + " vc_tile"} />}
           </For>
         </Grid>
       </InRoom>
@@ -280,7 +297,9 @@ const Call = styled("div", {
     flexDirection: "column",
     gap: "var(--gap-sm)",
     flexGrow: 1,
+    flexBasis: 0,
     minHeight: 0,
+    minWidth: 0,
   },
 });
 
@@ -290,6 +309,7 @@ const Grid = styled("div", {
     flexWrap: "wrap",
     justifyContent: "safe center",
     alignContent: "safe center",
+    alignItems: "center",
     minHeight: "100%",
     gap: "var(--gap-md)",
   },
